@@ -20,6 +20,13 @@ Class {
 	#package : 'Drone-Core'
 }
 
+{ #category : 'visiting' }
+Drone >> acceptLeadership [
+
+    ^ self isEligible
+
+]
+
 { #category : 'as yet unclassified' }
 Drone >> assignMission: aMission [
 
@@ -109,6 +116,13 @@ Drone >> consumeEnergy: anAmount [
 
 ]
 
+{ #category : 'as yet unclassified' }
+Drone >> eligible: aBoolean [
+
+    resources at: #eligible put: aBoolean
+
+]
+
 { #category : 'accessing' }
 Drone >> energy [
     ^ energy
@@ -129,6 +143,13 @@ Drone >> energy: aNumber [
 
 ]
 
+{ #category : 'testing' }
+Drone >> hasSkill: aSkill [
+
+    ^ self skills includes: aSkill
+
+]
+
 { #category : 'initialization' }
 Drone >> initialize [
     super initialize.
@@ -138,6 +159,15 @@ Drone >> initialize [
     state := #available.
     position := 0@0.
     
+]
+
+{ #category : 'election' }
+Drone >> isEligible [
+
+    ^ resources
+        at: #eligible
+        ifAbsent: [ true ]
+
 ]
 
 { #category : 'accessing' }
@@ -194,6 +224,22 @@ Drone >> resources [
 { #category : 'accessing' }
 Drone >> resources: aDictionary [
     resources := aDictionary
+]
+
+{ #category : 'skills' }
+Drone >> skills [
+
+    ^ resources
+        at: #skills
+        ifAbsentPut: [ Set new ]
+
+]
+
+{ #category : 'as yet unclassified' }
+Drone >> skills: aCollection [
+
+    resources at: #skills put: aCollection asSet
+
 ]
 
 { #category : 'accessing' }

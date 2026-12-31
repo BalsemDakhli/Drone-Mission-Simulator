@@ -2,11 +2,89 @@ Class {
 	#name : 'Graph',
 	#superclass : 'Object',
 	#instVars : [
-		'nodes'
+		'nodes',
+		'vertices'
+	],
+	#classInstVars : [
+		'nodes',
+		'vertices'
 	],
 	#category : 'Drone-Network',
 	#package : 'Drone-Network'
 }
+
+{ #category : 'vertices' }
+Graph >> activableVertices [
+
+    ^ self vertices select: [
+        :arc | arc evaluateClause
+    ]
+
+]
+
+{ #category : 'as yet unclassified' }
+Graph >> activeNeighborsOf: aNode [
+
+    ^ (self activeOutgoingVerticesFrom: aNode)
+        collect: [ :arc | arc destination ]
+
+]
+
+{ #category : 'as yet unclassified' }
+Graph >> activeOutgoingVerticesFrom: aNode [
+
+    ^ self vertices select: [ :arc |
+
+        arc source == aNode and: [
+            arc evaluateClause
+        ]
+    ]
+
+]
+
+{ #category : 'as yet unclassified' }
+Graph >> activePathFrom: sourceNode to: targetNode [
+
+    | queue visited current path neighbor newPath |
+
+    self assert: (self nodes includes: sourceNode).
+    self assert: (self nodes includes: targetNode).
+
+    queue := OrderedCollection new.
+    visited := Set new.
+
+    queue add: (OrderedCollection with: sourceNode).
+    visited add: sourceNode.
+
+    [ queue isEmpty ] whileFalse: [
+
+        path := queue removeFirst.
+        current := path last.
+
+        current == targetNode ifTrue: [
+            ^ path
+        ].
+
+        (self activeNeighborsOf: current)
+            do: [ :each |
+
+                neighbor := each.
+
+                (visited includes: neighbor) ifFalse: [
+
+                    visited add: neighbor.
+
+                    newPath := path copy.
+                    newPath add: neighbor.
+
+                    queue add: newPath
+                ]
+            ]
+    ].
+
+    ^ nil
+
+]
 
 { #category : 'adding' }
 Graph >> addNode: aNode [
@@ -21,6 +99,43 @@ Graph >> addNode: aNode [
 
     nodes add: aNode.
     ^ self
+]
+
+{ #category : 'connections' }
+Graph >> addVertice: aVertice [
+
+    self assert: (self nodes includes: aVertice source).
+    self assert: (self nodes includes: aVertice destination).
+
+    (self containsVertice: aVertice) ifFalse: [
+        self vertices add: aVertice
+    ]
+
+]
+
+{ #category : 'testing' }
+Graph >> canReach: targetNode from: sourceNode [
+
+    ^ (self reachableNodesFrom: sourceNode)
+        includes: targetNode
+
+]
+
+{ #category : 'connections' }
+Graph >> closeLinkBetween: aNode and: anotherNode [
+
+    self vertices do: [ :arc |
+
+        ((arc source == aNode and: [
+            arc destination == anotherNode ])
+        or: [
+            arc source == anotherNode and: [
+                arc destination == aNode ]
+        ]) ifTrue: [
+            arc close
+        ]
+    ]
+
 ]
 
 { #category : 'as yet unclassified' }
@@ -47,6 +162,56 @@ Graph >> connect: sourceNode to: targetNode [
     sourceNode addNeighbor: targetNode.
 
     ^ self
+
+]
+
+{ #category : 'connections' }
+Graph >> connect: aNode to: anotherNode using: aVertice [
+
+    self assert: (self nodes includes: aNode).
+    self assert: (self nodes includes: anotherNode).
+
+    aVertice source: aNode destination: anotherNode.
+
+    (aNode outgoing includes: anotherNode) ifFalse: [
+        aNode outgoing add: anotherNode
+    ].
+
+    (anotherNode incoming includes: aNode) ifFalse: [
+        anotherNode incoming add: aNode
+    ].
+
+    self addVertice: aVertice.
+
+    ^ aVertice
+
+]
+
+{ #category : 'connections' }
+Graph >> connectBidirectional: aNode to: anotherNode [
+
+    | forward backward |
+
+    forward := Vertice
+        clause: [ :node | true ]
+        behavior: [ :value | value ].
+
+    backward := Vertice
+        clause: [ :node | true ]
+        behavior: [ :value | value ].
+
+    self connect: aNode to: anotherNode using: forward.
+
+    self connect: anotherNode to: aNode using: backward.
+
+    ^ { forward. backward }
+
+]
+
+{ #category : 'as yet unclassified' }
+Graph >> containsVertice: aVertice [
+
+    ^ self vertices includes: aVertice
 
 ]
 
@@ -99,6 +264,7 @@ Graph >> includesNode: aNode [
 Graph >> initialize [
     super initialize.
     nodes := OrderedCollection new
+    
 ]
 
 { #category : 'accessing' }
@@ -111,26 +277,102 @@ Graph >> nodes: aCollection [
     nodes := aCollection
 ]
 
-{ #category : 'removing' }
+{ #category : 'as yet unclassified' }
+Graph >> openLinkBetween: aNode and: anotherNode [
+
+    self vertices do: [ :arc |
+
+        ((arc source == aNode and: [
+            arc destination == anotherNode ])
+        or: [
+            arc source == anotherNode and: [
+                arc destination == aNode ]
+        ]) ifTrue: [
+            arc open
+        ]
+    ]
+
+]
+
+{ #category : 'as yet unclassified' }
+Graph >> reachableNodesFrom: aNode [
+
+    | visited queue current |
+
+    self assert: (self nodes includes: aNode).
+
+    visited := OrderedCollection new.
+    queue := OrderedCollection new.
+
+    visited add: aNode.
+    queue add: aNode.
+
+    [ queue isEmpty ] whileFalse: [
+
+        current := queue removeFirst.
+
+        (self activeNeighborsOf: current)
+            do: [ :neighbor |
+
+                (visited includes: neighbor) ifFalse: [
+
+                    visited add: neighbor.
+                    queue add: neighbor
+                ]
+            ]
+    ].
+
+    ^ visited
+
+]
+
+{ #category : 'connections' }
 Graph >> removeNode: aNode [
 
-    (self includesNode: aNode) ifFalse: [
+    (self nodes includes: aNode) ifFalse: [
         ^ self
     ].
 
-    "Supprimer les arcs entrants"
-    aNode incoming copy do: [ :source |
-        source removeNeighbor: aNode
+    (self vertices select: [ :arc |
+        arc source == aNode
+            or: [ arc destination == aNode ]
+    ]) do: [ :arc |
+
+        arc source outgoing
+            remove: arc destination
+            ifAbsent: [].
+
+        arc destination incoming
+            remove: arc source
+            ifAbsent: [].
+
+        self vertices remove: arc
     ].
 
-    "Supprimer les arcs sortants"
-    aNode outgoing copy do: [ :target |
-        aNode removeNeighbor: target
-    ].
+    self nodes remove: aNode.
 
-    "Supprimer le noeud du graphe"
-    nodes remove: aNode.
+    ^ aNode
 
-    ^ self
+]
+
+{ #category : 'as yet unclassified' }
+Graph >> vertexFrom: aNode to: anotherNode [
+
+    ^ self vertices
+        detect: [ :arc |
+            arc source == aNode and: [
+                arc destination == anotherNode
+            ]
+        ]
+        ifNone: [ nil ]
+
+]
+
+{ #category : 'accessing' }
+Graph >> vertices [
+
+    ^ vertices ifNil: [
+        vertices := OrderedCollection new
+    ]
 
 ]

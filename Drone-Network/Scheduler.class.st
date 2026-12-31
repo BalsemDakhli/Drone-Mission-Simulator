@@ -26,6 +26,14 @@ Scheduler >> computeProposalsFrom: snapshot [
 
 ]
 
+{ #category : 'as yet unclassified' }
+Scheduler >> electLeaders [
+
+    ^ DistributedLeaderElection new
+        leaderIdsFrom: graph
+
+]
+
 { #category : 'accessing' }
 Scheduler >> graph [
     ^ graph
@@ -40,6 +48,28 @@ Scheduler >> graph: aGraph [
 Scheduler >> initialize [
     super initialize.
     round := 0
+
+]
+
+{ #category : 'testing' }
+Scheduler >> isLeader: aNode [
+
+    ^ self electLeaders includes: aNode id
+
+]
+
+{ #category : 'as yet unclassified' }
+Scheduler >> leaderGroups [
+
+    ^ DistributedLeaderElection new
+        groupsByLeaderFrom: graph
+
+]
+
+{ #category : 'as yet unclassified' }
+Scheduler >> numberOfLeaders [
+
+    ^ self electLeaders size
 
 ]
 
