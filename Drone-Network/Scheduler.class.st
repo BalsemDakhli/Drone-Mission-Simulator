@@ -43,6 +43,65 @@ Scheduler >> initialize [
 
 ]
 
+{ #category : 'stepping' }
+Scheduler >> parallelStep [
+
+    | nodes snapshot proposals proposalsMutex barrier completed |
+
+    nodes := graph nodes asArray.
+
+    nodes isEmpty ifTrue: [ ^ self ].
+
+    "Phase 1 : Snapshot"
+    snapshot := self takeSnapshot.
+
+    "Structures partagees"
+    proposals := Dictionary new.
+    proposalsMutex := Semaphore forMutualExclusion.
+
+    "Barriere pour tous les drones"
+    barrier := Barrier for: nodes size.
+
+    "Signal de fin pour le Scheduler"
+    completed := Semaphore new.
+
+    "Phase 2 : Calcul parallele"
+    nodes do: [ :node |
+
+        [
+            | proposal |
+
+            proposal := node computeNextFrom: snapshot.
+
+            proposalsMutex critical: [
+                proposals at: node put: proposal
+            ].
+
+            "Phase 3 : Premiere synchronisation"
+            barrier arriveAndWait.
+
+            "Phase 4 : Publication"
+            node state: (proposals at: node).
+
+            "Phase 5 : Deuxieme synchronisation"
+            barrier arriveAndWait.
+
+            completed signal.
+
+        ] fork.
+    ].
+
+    "Attendre la fin de tous les processus"
+    nodes size timesRepeat: [
+        completed wait
+    ].
+
+    round := round + 1.
+
+    ^ self
+
+]
+
 { #category : 'as yet unclassified' }
 Scheduler >> publishProposals: proposals [
 
