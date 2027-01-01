@@ -68,15 +68,16 @@ Drone >> capacity: aNumber [
 
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'transitions' }
 Drone >> completeMission [
 
-    state = #inMission ifFalse: [
-        self error: 'Drone is not executing a mission'
+    self isInMission ifFalse: [
+        self error: 'No active mission'
     ].
 
+    self startReturning.
+
     mission := nil.
-    state := #available.
 
     ^ self
 
@@ -143,6 +144,21 @@ Drone >> energy: aNumber [
 
 ]
 
+{ #category : 'transitions' }
+Drone >> finishCharging [
+
+    self isCharging ifFalse: [
+        self error: 'Drone is not charging'
+    ].
+
+    self energy: capacity.
+
+    state := #available.
+
+    ^ self
+
+]
+
 { #category : 'testing' }
 Drone >> hasSkill: aSkill [
 
@@ -161,12 +177,40 @@ Drone >> initialize [
     
 ]
 
+{ #category : 'testing' }
+Drone >> isAvailable [
+
+    ^ state = #available
+
+]
+
+{ #category : 'testing' }
+Drone >> isCharging [
+
+    ^ state = #charging
+
+]
+
 { #category : 'election' }
 Drone >> isEligible [
 
     ^ resources
         at: #eligible
         ifAbsent: [ true ]
+
+]
+
+{ #category : 'testing' }
+Drone >> isInMission [
+
+    ^ state = #inMission
+
+]
+
+{ #category : 'testing' }
+Drone >> isReturning [
+
+    ^ state = #returning
 
 ]
 
@@ -239,6 +283,32 @@ Drone >> skills [
 Drone >> skills: aCollection [
 
     resources at: #skills put: aCollection asSet
+
+]
+
+{ #category : 'transitions' }
+Drone >> startCharging [
+
+    self isReturning ifFalse: [
+        self error: 'Drone is not returning'
+    ].
+
+    state := #charging.
+
+    ^ self
+
+]
+
+{ #category : 'transitions' }
+Drone >> startReturning [
+
+    self isInMission ifFalse: [
+        self error: 'Drone is not in mission'
+    ].
+
+    state := #returning.
+
+    ^ self
 
 ]
 

@@ -19,10 +19,14 @@ ElectionPolicy >> collectResponsesFrom: aScenario [
 
         node ~~ aScenario orchestrator ifTrue: [
 
+            | drone |
+
+            drone := node payload.
+
             responses add: {
                 node.
-                node energy.
-                node isEligible
+                drone energy.
+                drone isEligible
             }
         ]
     ].
