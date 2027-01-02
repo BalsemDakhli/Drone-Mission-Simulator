@@ -201,6 +201,12 @@ MyTask >> predecessors [
 ]
 
 { #category : 'accessing' }
+MyTask >> predecessors: aCollection [
+
+    predecessors := aCollection
+]
+
+{ #category : 'accessing' }
 MyTask >> propertyAt: aKey put: aValue [
 
     properties ifNil: [
@@ -272,4 +278,10 @@ MyTask >> successors [
 
     ^ successors
 
+]
+
+{ #category : 'accessing' }
+MyTask >> successors: aCollection [
+
+    successors := aCollection
 ]

@@ -34,14 +34,25 @@ Drone >> assignMission: aMission [
         self error: 'Mission cannot be nil'
     ].
 
-    state = #available ifFalse: [
+    aMission isValid ifFalse: [
+        self error: 'Invalid mission'
+    ].
+
+    self isAvailable ifFalse: [
         self error: 'Drone is not available'
     ].
 
-    energy <= 0 ifTrue: [
-        self error: 'Drone has no energy'
+    (aMission requiredSkills
+        allSatisfy: [ :skill | self hasSkill: skill ])
+            ifFalse: [
+                self error: 'Missing required skills'
+            ].
+
+    energy < aMission requiredEnergy ifTrue: [
+        self error: 'Insufficient energy'
     ].
 
+    energy := energy - aMission requiredEnergy.
     mission := aMission.
     state := #inMission.
 
@@ -75,9 +86,8 @@ Drone >> completeMission [
         self error: 'No active mission'
     ].
 
-    self startReturning.
-
     mission := nil.
+    self startReturning.
 
     ^ self
 

@@ -27,6 +27,19 @@ PlanningBridge >> completionFor: aTask [
 ]
 
 { #category : 'as yet unclassified' }
+PlanningBridge >> completionFor: aTask at: aDate [
+
+    (gantt tasks includes: aTask) ifFalse: [
+        self error: 'Unknown planning task'
+    ].
+
+    ^ fleetPort
+        completionFor: aTask
+        at: aDate
+
+]
+
+{ #category : 'as yet unclassified' }
 PlanningBridge >> confirmAssignment: aTask to: anActor [
 
     (gantt tasks includes: aTask) ifFalse: [

@@ -36,30 +36,24 @@ GraphFleetAdapter >> actorsByDrone [
 { #category : 'as yet unclassified' }
 GraphFleetAdapter >> assignBestOfferFor: aTask [
 
-    | selectedDrone selectedActor |
+    | selected |
 
-    selectedDrone := self bestOfferFor: aTask.
+    selected := self bestOfferFor: aTask.
 
-    selectedDrone ifNil: [
-        self error: 'No eligible drone available for task'
+    selected ifNil: [
+        self error: 'No suitable drone offer'
     ].
 
-    selectedActor := actorsByDrone
-        at: selectedDrone payload
-        ifAbsent: [
-            self error: 'No actor registered for selected drone'
-        ].
+    selected payload assignMission: aTask.
 
-    ^ self
-        confirmAssignment: aTask
-        to: selectedActor
+    ^ selected
 
 ]
 
 { #category : 'accessing' }
 GraphFleetAdapter >> bestOfferFor: aTask [
 
-    | offers best |
+    | offers selected |
 
     offers := self offersFor: aTask.
 
@@ -67,22 +61,15 @@ GraphFleetAdapter >> bestOfferFor: aTask [
         ^ nil
     ].
 
-    best := offers first.
+    selected := offers first.
 
-    offers allButFirst do: [ :node |
-
-        ((node payload energy > best payload energy)
-            or: [
-                node payload energy = best payload energy
-                and: [
-                    node id asString < best id asString
-                ]
-            ]) ifTrue: [
-                best := node
-            ]
+    offers do: [ :node |
+        node payload energy > selected payload energy ifTrue: [
+            selected := node
+        ].
     ].
 
-    ^ best
+    ^ selected
 
 ]
 
@@ -108,7 +95,7 @@ GraphFleetAdapter >> completionFor: anActor [
 { #category : 'as yet unclassified' }
 GraphFleetAdapter >> completionFor: anActor at: aDate [
 
-    | drone task |
+    | drone |
 
     drone := actorsByDrone keys
         detect: [ :candidate |
@@ -122,28 +109,16 @@ GraphFleetAdapter >> completionFor: anActor at: aDate [
         self error: 'Actor has no assigned task'
     ].
 
-    task := anActor tasks last.
-
-    (task startDate notNil and: [
-        aDate notNil and: [ aDate < task startDate ]
-    ]) ifTrue: [
-        self error: 'Completion date cannot precede task start'
-    ].
-
     drone completeMission.
 
-    task actualEnd: aDate.
-
-    ^ task
-
+    ^ anActor tasks last
+        actualEnd: aDate
 ]
 
 { #category : 'as yet unclassified' }
 GraphFleetAdapter >> confirmAssignment: aTask to: anActor [
 
-    | drone offerNode droneMission |
-
-    "1. Prevent duplicate task assignment"
+    | drone droneMission |
 
     (actorsByDrone values anySatisfy: [ :registeredActor |
         registeredActor tasks includes: aTask
@@ -151,13 +126,9 @@ GraphFleetAdapter >> confirmAssignment: aTask to: anActor [
         self error: 'Task is already assigned'
     ].
 
-    "2. Check task readiness"
-
     aTask isReady ifFalse: [
-        self error: 'Task is not ready: predecessors incomplete or late'
+        self error: 'Task is not ready'
     ].
-
-    "3. Find registered drone"
 
     drone := actorsByDrone keys
         detect: [ :candidate |
@@ -167,9 +138,7 @@ GraphFleetAdapter >> confirmAssignment: aTask to: anActor [
             self error: 'No drone registered for this actor'
         ].
 
-    "4. Check drone eligibility"
-
-    offerNode := (self offersFor: aTask)
+    (self offersFor: aTask)
         detect: [ :node |
             node payload == drone
         ]
@@ -177,20 +146,7 @@ GraphFleetAdapter >> confirmAssignment: aTask to: anActor [
             self error: 'Drone is not eligible for this task'
         ].
 
-    "5. Check required energy"
-
-    (aTask requiredEnergy <= 0) ifTrue: [
-        self error: 'Invalid required energy'
-    ].
-
-    (drone energy < aTask requiredEnergy) ifTrue: [
-        self error: 'Not enough energy'
-    ].
-
-    "6. Create mission"
-
     droneMission := DroneMission new.
-
     droneMission id: aTask name.
     droneMission requiredSkills: aTask requiredSkills.
     droneMission requiredEnergy: aTask requiredEnergy.
@@ -199,22 +155,16 @@ GraphFleetAdapter >> confirmAssignment: aTask to: anActor [
         self error: 'Invalid drone mission'
     ].
 
-    "7. Assign mission"
+    "Energy is consumed exactly once by assignMission:"
 
     drone assignMission: droneMission.
 
-    "8. Consume energy"
-
-    drone consumeEnergy: aTask requiredEnergy.
-
-    "9. Register task"
-
     anActor addTask: aTask.
 
-    "10. Synchronize Gantt"
-
     gantt ifNotNil: [
-        gantt addTask: aTask
+        (gantt tasks includes: aTask) ifFalse: [
+            gantt addTask: aTask
+        ]
     ].
 
     ^ droneMission
@@ -249,37 +199,40 @@ GraphFleetAdapter >> initialize [
 { #category : 'as yet unclassified' }
 GraphFleetAdapter >> offersFor: aTask [
 
-    | responses offers |
+    | reachable offers leader |
 
-    responses := ElectionPolicy new
-        collectResponsesFrom: scenario.
+    leader := scenario electedLeader.
+
+    leader ifNil: [
+        self error: 'No elected leader'
+    ].
+
+    reachable := scenario graph
+        reachableNodesFrom: leader.
 
     offers := OrderedCollection new.
 
-    responses do: [ :response |
+    reachable do: [ :node |
 
-        | node drone |
+        | drone |
 
-        node := response first.
-        drone := node payload.
+        node == scenario orchestrator ifFalse: [
 
-        (drone isEligible and: [
-            drone isAvailable
-        ]) ifTrue: [
+            drone := node payload.
 
-            (drone energy >= aTask requiredEnergy) ifTrue: [
+            (drone isEligible
+                and: [ drone isAvailable
+                and: [ drone energy >= aTask requiredEnergy
+                and: [
+                    aTask requiredSkills
+                        allSatisfy: [ :skill |
+                            drone hasSkill: skill
+                        ]
+                ] ] ]) ifTrue: [
 
-                (aTask requiredSkills
-                    allSatisfy: [ :skill |
-                        drone hasSkill: skill
-                    ]) ifTrue: [
-
-                    (offers includes: node) ifFalse: [
-                        offers add: node
-                    ]
-                ]
-            ]
-        ]
+                offers add: node.
+            ].
+        ].
     ].
 
     ^ offers

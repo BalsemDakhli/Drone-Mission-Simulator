@@ -45,7 +45,12 @@ MissionScenario >> droneNodes [
 MissionScenario >> electedLeader [
 
     ^ electedLeader
+]
 
+{ #category : 'accessing' }
+MissionScenario >> electedLeader: aLeader [
+
+    electedLeader := aLeader
 ]
 
 { #category : 'election' }
@@ -67,7 +72,12 @@ MissionScenario >> finalizeElectionWith: aLeader [
 MissionScenario >> graph [
 
     ^ graph
+]
 
+{ #category : 'accessing' }
+MissionScenario >> graph: aGraph [
+
+    graph := aGraph
 ]
 
 { #category : 'initialization' }
@@ -131,5 +141,10 @@ MissionScenario >> nodeAt: anId [
 MissionScenario >> orchestrator [
 
     ^ orchestrator
+]
 
+{ #category : 'accessing' }
+MissionScenario >> orchestrator: aNode [
+
+    orchestrator := aNode
 ]

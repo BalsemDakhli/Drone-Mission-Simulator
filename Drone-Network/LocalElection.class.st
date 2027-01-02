@@ -16,7 +16,6 @@ LocalElection >> electFrom: aScenario [
     trace := OrderedCollection new.
 
     start := aScenario nodeAt: #A.
-
     visited := Set new.
 
     visited add: aScenario orchestrator.
@@ -25,7 +24,11 @@ LocalElection >> electFrom: aScenario [
         aScenario orchestrator) includes: start)
             ifFalse: [ ^ nil ].
 
-    trace add: { #forward. #O. #A }.
+    trace add: {
+        #forward.
+        aScenario orchestrator id.
+        start id
+    }.
 
     leader := self
         visit: start
@@ -33,13 +36,16 @@ LocalElection >> electFrom: aScenario [
         visited: visited.
 
     leader ifNotNil: [
+        aScenario electedLeader: leader.
 
         trace add: {
             #return.
-            #A.
-            #O.
+            start id.
+            aScenario orchestrator id.
             leader id
         }
+    ] ifNil: [
+        trace add: { #noLeader }
     ].
 
     ^ leader
